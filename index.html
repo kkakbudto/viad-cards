@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <title>ВИАД Экзамен — Карточки</title>
+
+  <meta name="theme-color" content="#0b1120" id="theme-color-meta">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ВИАД Карточки">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HOME VIEW -->
+    <section id="view-home" class="view view-active" aria-label="Список топиков">
+      <header class="top-bar">
+        <div class="brand">
+          <div class="brand-badge">ВИАД</div>
+          <div>
+            <h1 class="brand-title">Подготовка к экзамену</h1>
+            <p class="brand-subtitle" id="exam-countdown">До экзамена: 26 декабря</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="btn-install-help" class="icon-btn" type="button" title="Установить на iPhone" aria-label="Как добавить на экран Домой">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/>
+              <path d="m8 7 4-4 4 4"/>
+              <path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+            </svg>
+          </button>
+          <button id="btn-theme" class="icon-btn" type="button" title="Сменить тему" aria-label="Сменить тему">
+            <svg id="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg id="icon-moon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="home-content">
+        <div class="hero-card">
+          <div class="hero-head">
+            <div>
+              <div class="hero-label">Общий прогресс</div>
+              <div class="hero-stats">
+                <span id="overall-known" class="hero-big">0</span>
+                <span class="hero-sep">/</span>
+                <span id="overall-total" class="hero-total">135</span>
+                <span class="hero-unit">выучено</span>
+              </div>
+            </div>
+            <div class="hero-percent" id="overall-percent">0%</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="overall-progress-bar" style="width: 0%"></div>
+          </div>
+          <div class="hero-meta">
+            <span id="overall-review-count">На повтор: 0</span>
+            <button id="btn-reset-all" class="text-btn danger-text" type="button">Сбросить всё</button>
+          </div>
+        </div>
+
+        <div class="quick-grid">
+          <button id="btn-quick-review" class="quick-btn quick-review" type="button">
+            <span class="quick-icon">↻</span>
+            <span class="quick-text">
+              <strong>Повторить сложные</strong>
+              <small id="quick-review-sub">Карточки «На повтор»</small>
+            </span>
+          </button>
+          <button id="btn-quick-blitz" class="quick-btn quick-blitz" type="button">
+            <span class="quick-icon">⚡</span>
+            <span class="quick-text">
+              <strong>Смешанный блиц</strong>
+              <small>20 случайных вопросов</small>
+            </span>
+          </button>
+          <button id="btn-quick-quiz" class="quick-btn quick-quiz" type="button">
+            <span class="quick-icon">✓</span>
+            <span class="quick-text">
+              <strong>Экзамен-тест</strong>
+              <small>15 вопросов с выбором</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="section-head">
+          <h2>Топики курса</h2>
+          <span class="section-hint">Тапни по топику → карточки или тест</span>
+        </div>
+
+        <div id="topics-list" class="topics-list"></div>
+      </main>
+    </section>
+
+    <!-- STUDY VIEW (FLASHCARDS) -->
+    <section id="view-study" class="view" aria-label="Режим карточек">
+      <header class="study-header">
+        <button id="btn-study-back" class="icon-btn" type="button" aria-label="Назад к топикам">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+        </button>
+        <div class="study-title-wrap">
+          <div id="study-topic-label" class="study-topic-label">Топик 1</div>
+          <div id="study-counter" class="study-counter">1 / 14</div>
+        </div>
+        <button id="btn-start-topic-quiz" class="pill-btn" type="button">Тест</button>
+      </header>
+
+      <div class="study-progress-track">
+        <div id="study-progress-bar" class="study-progress-fill" style="width: 0%"></div>
+      </div>
+
+      <div class="study-toolbar">
+        <div class="segmented" role="group" aria-label="Фильтр карточек">
+          <button id="filter-all" class="seg-btn active" type="button">Все</button>
+          <button id="filter-review" class="seg-btn" type="button">Сложные</button>
+        </div>
+        <div class="tool-icons">
+          <button id="btn-shuffle" class="tool-chip" type="button" title="Перемешать">
+            <span>⇄</span> Перемешать
+          </button>
+          <button id="btn-reverse" class="tool-chip" type="button" title="Ответ сначала">
+            <span>⇅</span> Реверс
+          </button>
+        </div>
+      </div>
+
+      <div class="card-stage" id="card-stage">
+        <div id="empty-deck-state" class="empty-deck hidden">
+          <div class="empty-emoji">🎉</div>
+          <h3 id="empty-title">Все карточки пройдены!</h3>
+          <p id="empty-desc">В этом фильтре больше нет карточек.</p>
+          <div class="empty-actions">
+            <button id="btn-empty-all" class="primary-btn" type="button">Показать все карточки</button>
+            <button id="btn-empty-quiz" class="secondary-btn" type="button">Пройти мини-тест</button>
+          </div>
+        </div>
+
+        <div id="flashcard-wrap" class="flashcard-wrap">
+          <div id="swipe-badge-know" class="swipe-badge know">ЗНАЮ</div>
+          <div id="swipe-badge-review" class="swipe-badge review">ПОВТОРИТЬ</div>
+
+          <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Перевернуть карточку">
+            <div class="card-inner">
+              <div class="card-face card-front">
+                <div class="face-top">
+                  <span id="front-side-tag" class="side-tag">ВОПРОС</span>
+                  <span id="front-status-pill" class="status-pill hidden"></span>
+                </div>
+                <div class="face-body">
+                  <div id="card-front-content" class="card-question"></div>
+                </div>
+                <div class="face-bottom">
+                  <button id="btn-hint" class="hint-toggle" type="button">💡 Подсказка</button>
+                  <span class="tap-hint">Нажми, чтобы перевернуть</span>
+                </div>
+                <div id="card-hint-box" class="hint-box hidden"></div>
+              </div>
+
+              <div class="card-face card-back">
+                <div class="face-top">
+                  <span id="back-side-tag" class="side-tag answer">ОТВЕТ</span>
+                  <span id="card-id-tag" class="card-id-tag">t1-01</span>
+                </div>
+                <div class="face-body scrollable">
+                  <div id="card-back-content" class="card-answer"></div>
+                </div>
+                <div class="face-bottom">
+                  <span class="tap-hint">Свайп ← повторить · Свайп → знаю</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="study-controls">
+        <button id="btn-prev" class="nav-circle-btn" type="button" aria-label="Предыдущая карточка">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+        </button>
+
+        <button id="btn-mark-review" class="action-btn review-btn" type="button">
+          <span class="btn-em">↻</span> Повторить
+        </button>
+
+        <button id="btn-mark-know" class="action-btn know-btn" type="button">
+          <span class="btn-em">✓</span> Знаю
+        </button>
+
+        <button id="btn-next" class="nav-circle-btn" type="button" aria-label="Следующая карточка">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 18 6-6-6-6"/>
+          </svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- QUIZ VIEW (MINI-TEST) -->
+    <section id="view-quiz" class="view" aria-label="Мини-тест">
+      <header class="study-header">
+        <button id="btn-quiz-back" class="icon-btn" type="button" aria-label="Выйти из теста">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+        </button>
+        <div class="study-title-wrap">
+          <div id="quiz-topic-label" class="study-topic-label">Мини-тест</div>
+          <div id="quiz-counter" class="study-counter">1 / 10</div>
+        </div>
+        <div id="quiz-score-pill" class="score-pill">0 ✓</div>
+      </header>
+
+      <div class="study-progress-track">
+        <div id="quiz-progress-bar" class="study-progress-fill quiz-fill" style="width: 0%"></div>
+      </div>
+
+      <main class="quiz-main" id="quiz-active-pane">
+        <div class="quiz-question-card">
+          <div class="face-top">
+            <span class="side-tag">ВОПРОС ТЕСТА</span>
+            <span id="quiz-card-topic" class="card-id-tag"></span>
+          </div>
+          <div id="quiz-question-text" class="quiz-question-text"></div>
+        </div>
+
+        <div id="quiz-options" class="quiz-options"></div>
+
+        <div id="quiz-feedback" class="quiz-feedback hidden">
+          <div id="quiz-feedback-title" class="quiz-feedback-title"></div>
+          <div id="quiz-feedback-detail" class="quiz-feedback-detail"></div>
+          <button id="btn-quiz-next" class="primary-btn full-width" type="button">Следующий вопрос →</button>
+        </div>
+      </main>
+
+      <main class="quiz-result hidden" id="quiz-result-pane">
+        <div class="result-card">
+          <div class="result-emoji" id="quiz-result-emoji">🏆</div>
+          <h2 id="quiz-result-title">Тест завершён</h2>
+          <div class="result-score" id="quiz-result-score">0 / 0</div>
+          <p id="quiz-result-subtitle"></p>
+          <div class="result-actions">
+            <button id="btn-quiz-retry" class="primary-btn full-width" type="button">Пройти ещё раз</button>
+            <button id="btn-quiz-review-mistakes" class="secondary-btn full-width hidden" type="button">Повторить ошибки в карточках</button>
+            <button id="btn-quiz-done" class="text-btn" type="button">Вернуться к топикам</button>
+          </div>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <!-- INSTALL ON IPHONE MODAL -->
+  <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-backdrop" id="install-modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="install-modal-title">Как установить на iPhone как приложение</h3>
+        <button id="btn-close-modal" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <ol class="install-steps">
+          <li>Открой ссылку на приложение в браузере <strong>Safari</strong> на iPhone.</li>
+          <li>Нажми кнопку <strong>«Поделиться»</strong> (квадрат со стрелкой вверх внизу экрана).</li>
+          <li>Пролистай вниз и выбери <strong>«На экран „Домой“»</strong> (Add to Home Screen).</li>
+          <li>Нажми <strong>«Добавить»</strong> — на рабочем столе появится иконка <strong>ВИАД</strong>, и карточки будут открываться на весь экран и работать даже <strong>офлайн</strong>.</li>
+        </ol>
+        <p class="modal-note">Прогресс «Знаю» и «Повторить» сохраняется прямо в памяти твоего iPhone.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/katex/katex.min.js"></script>
+  <script src="./vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="./data/cards.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
