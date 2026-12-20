@@ -237,11 +237,21 @@ button {
   color: var(--text-muted);
 }
 
+.hero-meta-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .text-btn {
   font-size: 13px;
   font-weight: 600;
   padding: 4px 6px;
   border-radius: 8px;
+}
+
+.accent-text {
+  color: var(--accent);
 }
 
 .danger-text {
@@ -1075,4 +1085,116 @@ button {
   margin: 12px 0 0;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+/* SYNC MODAL */
+.sync-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sync-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-stats-pill {
+  font-size: 12px;
+  font-weight: 650;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.sync-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.sync-hint code {
+  background: var(--bg-subtle);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.sync-code-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.sync-input,
+.sync-textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  outline: none;
+}
+
+.sync-input:focus,
+.sync-textarea:focus {
+  border-color: var(--accent);
+}
+
+.sync-textarea {
+  resize: none;
+  line-height: 1.4;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.sync-copy-btn {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.sync-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.sync-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-feedback {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 11px;
+}
+
+.sync-feedback.ok {
+  background: var(--know-bg);
+  color: var(--know);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.sync-feedback.err {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid rgba(239, 68, 68, 0.35);
 }

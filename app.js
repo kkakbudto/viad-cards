@@ -709,11 +709,218 @@
     $("btn-quiz-review-mistakes").classList.toggle("hidden", quizSession.mistakes.length === 0);
   }
 
+  // Cross-device progress transfer (compact VIAD1-... bitmask code)
+  function encodeSyncCode() {
+    const byteLen = Math.ceil(allCards.length / 8);
+    const buf = new Uint8Array(1 + byteLen * 2 + 1);
+    buf[0] = (1 << 4) | (state.theme === "light" ? 1 : 0);
+
+    const knownSet = new Set(state.known);
+    const reviewSet = new Set(state.review);
+
+    for (let i = 0; i < allCards.length; i++) {
+      const id = allCards[i].id;
+      const byteIdx = Math.floor(i / 8);
+      const bit = 1 << (i % 8);
+      if (knownSet.has(id)) {
+        buf[1 + byteIdx] |= bit;
+      } else if (reviewSet.has(id)) {
+        buf[1 + byteLen + byteIdx] |= bit;
+      }
+    }
+
+    let sum = 0;
+    for (let k = 0; k < buf.length - 1; k++) {
+      sum = (sum * 31 + buf[k]) & 0xff;
+    }
+    buf[buf.length - 1] = sum;
+
+    let bin = "";
+    for (let k = 0; k < buf.length; k++) {
+      bin += String.fromCharCode(buf[k]);
+    }
+    const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return "VIAD1-" + b64;
+  }
+
+  function decodeSyncCode(raw) {
+    const cleaned = String(raw || "").trim().replace(/\s+/g, "");
+    if (!cleaned) {
+      throw new Error("Сначала вставь код прогресса.");
+    }
+    if (!cleaned.toUpperCase().startsWith("VIAD1-")) {
+      throw new Error("Код должен начинаться с VIAD1-");
+    }
+
+    let b64 = cleaned.slice(6).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4 !== 0) b64 += "=";
+
+    let bin;
+    try {
+      bin = atob(b64);
+    } catch (_) {
+      throw new Error("Код повреждён или скопирован не полностью.");
+    }
+
+    const byteLen = Math.ceil(allCards.length / 8);
+    const expectedLen = 1 + byteLen * 2 + 1;
+    if (bin.length !== expectedLen) {
+      throw new Error("Неверная длина кода — проверь, что скопировала его целиком.");
+    }
+
+    const buf = new Uint8Array(expectedLen);
+    for (let k = 0; k < expectedLen; k++) {
+      buf[k] = bin.charCodeAt(k);
+    }
+
+    if ((buf[0] >> 4) !== 1) {
+      throw new Error("Неподдерживаемая версия кода.");
+    }
+
+    let sum = 0;
+    for (let k = 0; k < expectedLen - 1; k++) {
+      sum = (sum * 31 + buf[k]) & 0xff;
+    }
+    if (buf[expectedLen - 1] !== sum) {
+      throw new Error("Контрольная сумма не сошлась — похоже, часть кода потерялась.");
+    }
+
+    const known = [];
+    const review = [];
+    for (let i = 0; i < allCards.length; i++) {
+      const byteIdx = Math.floor(i / 8);
+      const bit = 1 << (i % 8);
+      if (buf[1 + byteIdx] & bit) {
+        known.push(allCards[i].id);
+      } else if (buf[1 + byteLen + byteIdx] & bit) {
+        review.push(allCards[i].id);
+      }
+    }
+
+    return {
+      known,
+      review,
+      theme: (buf[0] & 1) ? "light" : "dark"
+    };
+  }
+
+  function showSyncFeedback(msg, isError) {
+    const el = $("sync-feedback");
+    el.textContent = msg;
+    el.className = "sync-feedback " + (isError ? "err" : "ok");
+  }
+
+  function refreshSyncModal() {
+    $("sync-current-stats").textContent = `${state.known.length} выучено · ${state.review.length} на повтор`;
+    $("sync-export-code").value = encodeSyncCode();
+    $("btn-copy-sync").textContent = "Копировать";
+  }
+
+  function openSyncModal() {
+    refreshSyncModal();
+    $("sync-import-input").value = "";
+    $("sync-feedback").className = "sync-feedback hidden";
+    $("sync-feedback").textContent = "";
+    $("sync-modal").classList.remove("hidden");
+  }
+
+  function closeSyncModal() {
+    $("sync-modal").classList.add("hidden");
+  }
+
+  function handleSyncImport(mode) {
+    let decoded;
+    try {
+      decoded = decodeSyncCode($("sync-import-input").value);
+    } catch (err) {
+      showSyncFeedback(err.message, true);
+      return;
+    }
+
+    if (mode === "replace") {
+      if (
+        (state.known.length > 0 || state.review.length > 0) &&
+        !confirm(
+          `Заменить текущий прогресс на этом устройстве (${state.known.length} выучено) прогрессом из кода (${decoded.known.length} выучено)?`
+        )
+      ) {
+        return;
+      }
+      state.known = decoded.known;
+      state.review = decoded.review;
+      applyTheme(decoded.theme);
+      renderHome();
+      refreshSyncModal();
+      showSyncFeedback(
+        `Готово! Загружено: ${state.known.length} выучено, ${state.review.length} на повтор.`,
+        false
+      );
+      return;
+    }
+
+    // Merge mode: combine both devices without losing known cards
+    const knownSet = new Set(state.known);
+    const reviewSet = new Set(state.review);
+
+    decoded.known.forEach((id) => {
+      reviewSet.delete(id);
+      knownSet.add(id);
+    });
+    decoded.review.forEach((id) => {
+      if (!knownSet.has(id)) {
+        reviewSet.add(id);
+      }
+    });
+
+    state.known = Array.from(knownSet);
+    state.review = Array.from(reviewSet);
+    saveState();
+    renderHome();
+    refreshSyncModal();
+    showSyncFeedback(
+      `Объединено! Теперь: ${state.known.length} выучено, ${state.review.length} на повтор.`,
+      false
+    );
+  }
+
   // Event bindings
   function bindEvents() {
     $("btn-theme").addEventListener("click", () => {
       applyTheme(state.theme === "dark" ? "light" : "dark");
     });
+
+    $("btn-sync-header").addEventListener("click", openSyncModal);
+    $("btn-open-sync").addEventListener("click", openSyncModal);
+    $("btn-close-sync").addEventListener("click", closeSyncModal);
+    $("sync-modal-backdrop").addEventListener("click", closeSyncModal);
+
+    $("btn-copy-sync").addEventListener("click", () => {
+      const input = $("sync-export-code");
+      const text = input.value;
+      const markCopied = () => {
+        $("btn-copy-sync").textContent = "✓ Скопировано";
+        setTimeout(() => {
+          $("btn-copy-sync").textContent = "Копировать";
+        }, 1800);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(markCopied).catch(() => {
+          input.select();
+          input.setSelectionRange(0, text.length);
+          document.execCommand("copy");
+          markCopied();
+        });
+      } else {
+        input.select();
+        input.setSelectionRange(0, text.length);
+        document.execCommand("copy");
+        markCopied();
+      }
+    });
+
+    $("btn-sync-merge").addEventListener("click", () => handleSyncImport("merge"));
+    $("btn-sync-replace").addEventListener("click", () => handleSyncImport("replace"));
 
     $("btn-install-help").addEventListener("click", () => {
       $("install-modal").classList.remove("hidden");
@@ -866,6 +1073,15 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator) {
+      let refreshing = false;
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadController && !refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
+      });
+
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch(() => {
           // Non-fatal if opened directly via file://

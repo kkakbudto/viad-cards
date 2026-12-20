@@ -31,6 +31,14 @@
           </div>
         </div>
         <div class="top-actions">
+          <button id="btn-sync-header" class="icon-btn" type="button" title="Перенести прогресс" aria-label="Перенести прогресс на другое устройство">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 3l4 4-4 4"/>
+              <path d="M3 7h18"/>
+              <path d="M7 21l-4-4 4-4"/>
+              <path d="M21 17H3"/>
+            </svg>
+          </button>
           <button id="btn-install-help" class="icon-btn" type="button" title="Установить на iPhone" aria-label="Как добавить на экран Домой">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3v12"/>
@@ -69,7 +77,10 @@
           </div>
           <div class="hero-meta">
             <span id="overall-review-count">На повтор: 0</span>
-            <button id="btn-reset-all" class="text-btn danger-text" type="button">Сбросить всё</button>
+            <div class="hero-meta-actions">
+              <button id="btn-open-sync" class="text-btn accent-text" type="button">⇄ Перенести</button>
+              <button id="btn-reset-all" class="text-btn danger-text" type="button">Сбросить всё</button>
+            </div>
           </div>
         </div>
 
@@ -263,6 +274,43 @@
         </div>
       </main>
     </section>
+  </div>
+
+  <!-- SYNC / TRANSFER MODAL -->
+  <div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-backdrop" id="sync-modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="sync-modal-title">Перенос прогресса между устройствами</h3>
+        <button id="btn-close-sync" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="modal-body sync-body">
+        <div class="sync-section">
+          <div class="sync-label-row">
+            <strong>1. Экспорт с этого устройства</strong>
+            <span id="sync-current-stats" class="sync-stats-pill">0 выучено · 0 на повтор</span>
+          </div>
+          <p class="sync-hint">Скопируй этот код и отправь себе (например, в Избранное в Telegram):</p>
+          <div class="sync-code-row">
+            <input id="sync-export-code" class="sync-input mono" type="text" readonly aria-label="Код прогресса">
+            <button id="btn-copy-sync" class="primary-btn sync-copy-btn" type="button">Копировать</button>
+          </div>
+        </div>
+
+        <div class="sync-divider"></div>
+
+        <div class="sync-section">
+          <strong>2. Загрузка на другое устройство</strong>
+          <p class="sync-hint">Вставь полученный код <code>VIAD1-...</code> сюда:</p>
+          <textarea id="sync-import-input" class="sync-textarea mono" rows="2" placeholder="VIAD1-..."></textarea>
+          <div id="sync-feedback" class="sync-feedback hidden"></div>
+          <div class="sync-actions">
+            <button id="btn-sync-merge" class="primary-btn full-width" type="button">Объединить с текущим</button>
+            <button id="btn-sync-replace" class="secondary-btn full-width" type="button">Заменить прогресс кодом</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- INSTALL ON IPHONE MODAL -->
