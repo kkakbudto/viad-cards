@@ -232,9 +232,21 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-top: 10px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.summary-meta-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c084fc;
+}
+
+html[data-theme="light"] .summary-meta-pill {
+  color: #7e22ce;
 }
 
 .hero-meta-actions {
@@ -264,9 +276,9 @@ button {
   gap: 10px;
 }
 
-@media (min-width: 440px) {
+@media (min-width: 380px) {
   .quick-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -282,11 +294,11 @@ button {
   transition: transform 0.12s ease;
 }
 
-@media (min-width: 440px) {
+@media (min-width: 380px) {
   .quick-btn {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
   }
 }
 
@@ -303,6 +315,19 @@ button {
   font-size: 17px;
   font-weight: 700;
   flex: 0 0 auto;
+}
+
+.quick-summary {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+.quick-summary .quick-icon {
+  background: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+}
+
+html[data-theme="light"] .quick-summary .quick-icon {
+  color: #7e22ce;
 }
 
 .quick-review .quick-icon {
@@ -451,6 +476,16 @@ button {
   color: var(--accent);
 }
 
+.topic-btn.summary-btn {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.36);
+  color: #c084fc;
+}
+
+html[data-theme="light"] .topic-btn.summary-btn {
+  color: #7e22ce;
+}
+
 .topic-btn.reset-btn {
   flex: 0 0 auto;
   padding: 9px 11px;
@@ -519,6 +554,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 16px 6px;
 }
@@ -650,6 +686,15 @@ button {
 .side-tag.answer {
   background: var(--know-bg);
   color: var(--know);
+}
+
+.side-tag.summary {
+  background: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+}
+
+html[data-theme="light"] .side-tag.summary {
+  color: #7e22ce;
 }
 
 .status-pill {

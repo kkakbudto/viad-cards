@@ -5,6 +5,8 @@
   const STORAGE_KEY = "viad_quizlet_pwa_state_v1";
 
   const allCards = [];
+  const summaryCards = [];
+  const allSyncCards = [];
   const topicById = new Map();
   const cardById = new Map();
 
@@ -13,9 +15,24 @@
     topic.cards.forEach((card) => {
       const enriched = Object.assign({}, card, {
         topicId: topic.id,
-        topicTitle: topic.title
+        topicTitle: topic.title,
+        isSummary: false
       });
       allCards.push(enriched);
+      allSyncCards.push(enriched);
+      cardById.set(card.id, enriched);
+    });
+  });
+
+  DATA.topics.forEach((topic) => {
+    (topic.summaryCards || []).forEach((card) => {
+      const enriched = Object.assign({}, card, {
+        topicId: topic.id,
+        topicTitle: topic.title,
+        isSummary: true
+      });
+      summaryCards.push(enriched);
+      allSyncCards.push(enriched);
       cardById.set(card.id, enriched);
     });
   });
@@ -126,14 +143,19 @@
     const reviewSet = new Set(state.review);
 
     const total = allCards.length;
-    const knownCount = knownSet.size;
+    const knownCount = allCards.filter((c) => knownSet.has(c.id)).length;
     const pct = total ? Math.round((knownCount / total) * 100) : 0;
+
+    const sumTotal = summaryCards.length;
+    const sumKnown = summaryCards.filter((c) => knownSet.has(c.id)).length;
 
     $("overall-known").textContent = String(knownCount);
     $("overall-total").textContent = String(total);
     $("overall-percent").textContent = `${pct}%`;
     $("overall-progress-bar").style.width = `${pct}%`;
     $("overall-review-count").textContent = `На повтор: ${reviewSet.size}`;
+    $("overall-summary-count").textContent = `Итог: ${sumKnown} / ${sumTotal}`;
+    $("quick-summary-sub").textContent = `${sumTotal} базовых · выучено ${sumKnown}`;
     $("quick-review-sub").textContent =
       reviewSet.size > 0 ? `${reviewSet.size} отмеченных карточек` : "Пока пусто — свайпай ←";
 
@@ -144,6 +166,9 @@
       const tTotal = topic.cards.length;
       const tKnown = topic.cards.filter((c) => knownSet.has(c.id)).length;
       const tPct = tTotal ? Math.round((tKnown / tTotal) * 100) : 0;
+      const sumList = topic.summaryCards || [];
+      const sTotal = sumList.length;
+      const sKnown = sumList.filter((c) => knownSet.has(c.id)).length;
 
       const cardEl = document.createElement("article");
       cardEl.className = "topic-card";
@@ -159,11 +184,12 @@
           <div class="progress-track">
             <div class="progress-fill" style="width: ${tPct}%; background: ${topic.color}"></div>
           </div>
-          <span class="topic-count">${tKnown} / ${tTotal}</span>
+          <span class="topic-count">${tKnown}/${tTotal} · итог ${sKnown}/${sTotal}</span>
         </div>
         <div class="topic-actions">
           <button class="topic-btn primary" type="button" data-action="study" data-topic="${topic.id}">Карточки</button>
-          <button class="topic-btn" type="button" data-action="quiz" data-topic="${topic.id}">Мини-тест</button>
+          <button class="topic-btn summary-btn" type="button" data-action="summary" data-topic="${topic.id}">Итог (${sTotal})</button>
+          <button class="topic-btn" type="button" data-action="quiz" data-topic="${topic.id}">Тест</button>
           <button class="topic-btn reset-btn" type="button" data-action="reset" data-topic="${topic.id}" title="Сбросить прогресс топика">↺</button>
         </div>
       `;
@@ -173,13 +199,14 @@
 
   // Study session state
   let studySession = {
-    mode: "topic", // 'topic' | 'review' | 'blitz' | 'custom'
+    mode: "topic", // 'topic' | 'summary_all' | 'review' | 'blitz' | 'custom'
     topicId: 1,
     title: "",
-    filter: "all", // 'all' | 'review'
+    filter: "all", // 'all' | 'summary' | 'review'
     reverse: false,
     shuffled: false,
     baseIds: [],
+    summaryIds: [],
     deckIds: [],
     index: 0,
     flipped: false
@@ -187,11 +214,23 @@
 
   function buildStudyDeck(preserveCardId) {
     const reviewSet = new Set(state.review);
-    let ids = studySession.baseIds.slice();
+    let ids;
 
-    if (studySession.filter === "review") {
-      ids = ids.filter((id) => reviewSet.has(id));
+    if (studySession.mode === "topic") {
+      if (studySession.filter === "summary") {
+        ids = studySession.summaryIds.slice();
+      } else if (studySession.filter === "review") {
+        ids = studySession.baseIds.concat(studySession.summaryIds).filter((id) => reviewSet.has(id));
+      } else {
+        ids = studySession.baseIds.slice();
+      }
+    } else {
+      ids = studySession.baseIds.slice();
+      if (studySession.filter === "review") {
+        ids = ids.filter((id) => reviewSet.has(id));
+      }
     }
+
     if (studySession.shuffled) {
       ids = shuffleArray(ids);
     }
@@ -204,17 +243,37 @@
     }
   }
 
-  function startStudyTopic(topicId) {
+  function startStudyTopic(topicId, initialFilter) {
     const topic = topicById.get(topicId);
     if (!topic) return;
     studySession = {
       mode: "topic",
       topicId,
       title: `Топик ${topic.id}. ${topic.title}`,
-      filter: "all",
+      filter: initialFilter === "summary" ? "summary" : "all",
       reverse: false,
       shuffled: false,
       baseIds: topic.cards.map((c) => c.id),
+      summaryIds: (topic.summaryCards || []).map((c) => c.id),
+      deckIds: [],
+      index: 0,
+      flipped: false
+    };
+    buildStudyDeck();
+    showView("study");
+    renderStudy();
+  }
+
+  function startStudySummaryAll() {
+    studySession = {
+      mode: "summary_all",
+      topicId: null,
+      title: "Итог перед экзаменом (40)",
+      filter: "all",
+      reverse: false,
+      shuffled: false,
+      baseIds: summaryCards.map((c) => c.id),
+      summaryIds: [],
       deckIds: [],
       index: 0,
       flipped: false
@@ -287,6 +346,8 @@
   function renderStudy() {
     $("study-topic-label").textContent = studySession.title;
     $("filter-all").classList.toggle("active", studySession.filter === "all");
+    $("filter-summary").classList.toggle("hidden", studySession.mode !== "topic");
+    $("filter-summary").classList.toggle("active", studySession.filter === "summary");
     $("filter-review").classList.toggle("active", studySession.filter === "review");
     $("btn-shuffle").classList.toggle("active", studySession.shuffled);
     $("btn-reverse").classList.toggle("active", studySession.reverse);
@@ -341,9 +402,9 @@
 
     if (studySession.reverse) {
       frontTag.textContent = "ОТВЕТ";
-      frontTag.classList.add("answer");
-      backTag.textContent = "ВОПРОС";
-      backTag.classList.remove("answer");
+      frontTag.className = "side-tag answer";
+      backTag.textContent = card.isSummary ? "★ ИТОГ · ВОПРОС" : "ВОПРОС";
+      backTag.className = card.isSummary ? "side-tag summary" : "side-tag";
       frontFaceBody.classList.add("scrollable");
       frontEl.className = "card-answer";
       backFaceBody.classList.remove("scrollable");
@@ -351,10 +412,10 @@
       frontEl.innerHTML = card.a;
       backEl.innerHTML = card.q;
     } else {
-      frontTag.textContent = "ВОПРОС";
-      frontTag.classList.remove("answer");
+      frontTag.textContent = card.isSummary ? "★ ИТОГ ЭКЗАМЕНА" : "ВОПРОС";
+      frontTag.className = card.isSummary ? "side-tag summary" : "side-tag";
       backTag.textContent = "ОТВЕТ";
-      backTag.classList.add("answer");
+      backTag.className = "side-tag answer";
       frontFaceBody.classList.remove("scrollable");
       frontEl.className = "card-question";
       backFaceBody.classList.add("scrollable");
@@ -709,17 +770,17 @@
     $("btn-quiz-review-mistakes").classList.toggle("hidden", quizSession.mistakes.length === 0);
   }
 
-  // Cross-device progress transfer (compact VIAD1-... bitmask code)
+  // Cross-device progress transfer (compact VIAD2-... / VIAD1-... bitmask code)
   function encodeSyncCode() {
-    const byteLen = Math.ceil(allCards.length / 8);
+    const byteLen = Math.ceil(allSyncCards.length / 8);
     const buf = new Uint8Array(1 + byteLen * 2 + 1);
-    buf[0] = (1 << 4) | (state.theme === "light" ? 1 : 0);
+    buf[0] = (2 << 4) | (state.theme === "light" ? 1 : 0);
 
     const knownSet = new Set(state.known);
     const reviewSet = new Set(state.review);
 
-    for (let i = 0; i < allCards.length; i++) {
-      const id = allCards[i].id;
+    for (let i = 0; i < allSyncCards.length; i++) {
+      const id = allSyncCards[i].id;
       const byteIdx = Math.floor(i / 8);
       const bit = 1 << (i % 8);
       if (knownSet.has(id)) {
@@ -740,7 +801,7 @@
       bin += String.fromCharCode(buf[k]);
     }
     const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return "VIAD1-" + b64;
+    return "VIAD2-" + b64;
   }
 
   function decodeSyncCode(raw) {
@@ -748,8 +809,14 @@
     if (!cleaned) {
       throw new Error("Сначала вставь код прогресса.");
     }
-    if (!cleaned.toUpperCase().startsWith("VIAD1-")) {
-      throw new Error("Код должен начинаться с VIAD1-");
+    const upper = cleaned.toUpperCase();
+    let version = 0;
+    if (upper.startsWith("VIAD2-")) {
+      version = 2;
+    } else if (upper.startsWith("VIAD1-")) {
+      version = 1;
+    } else {
+      throw new Error("Код должен начинаться с VIAD2- или VIAD1-");
     }
 
     let b64 = cleaned.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -762,7 +829,8 @@
       throw new Error("Код повреждён или скопирован не полностью.");
     }
 
-    const byteLen = Math.ceil(allCards.length / 8);
+    const pool = version === 2 ? allSyncCards : allCards;
+    const byteLen = Math.ceil(pool.length / 8);
     const expectedLen = 1 + byteLen * 2 + 1;
     if (bin.length !== expectedLen) {
       throw new Error("Неверная длина кода — проверь, что скопировала его целиком.");
@@ -773,7 +841,7 @@
       buf[k] = bin.charCodeAt(k);
     }
 
-    if ((buf[0] >> 4) !== 1) {
+    if ((buf[0] >> 4) !== version) {
       throw new Error("Неподдерживаемая версия кода.");
     }
 
@@ -787,13 +855,13 @@
 
     const known = [];
     const review = [];
-    for (let i = 0; i < allCards.length; i++) {
+    for (let i = 0; i < pool.length; i++) {
       const byteIdx = Math.floor(i / 8);
       const bit = 1 << (i % 8);
       if (buf[1 + byteIdx] & bit) {
-        known.push(allCards[i].id);
+        known.push(pool[i].id);
       } else if (buf[1 + byteLen + byteIdx] & bit) {
-        review.push(allCards[i].id);
+        review.push(pool[i].id);
       }
     }
 
@@ -933,13 +1001,14 @@
     });
 
     $("btn-reset-all").addEventListener("click", () => {
-      if (!confirm("Сбросить прогресс по всем 135 карточкам?")) return;
+      if (!confirm(`Сбросить прогресс по всем ${allSyncCards.length} карточкам (основным и итоговым)?`)) return;
       state.known = [];
       state.review = [];
       saveState();
       renderHome();
     });
 
+    $("btn-quick-summary").addEventListener("click", startStudySummaryAll);
     $("btn-quick-review").addEventListener("click", startStudyReviewAll);
     $("btn-quick-blitz").addEventListener("click", startStudyBlitz);
     $("btn-quick-quiz").addEventListener("click", () => startQuiz("all"));
@@ -951,13 +1020,17 @@
       const topicId = Number(btn.dataset.topic);
 
       if (action === "study") {
-        startStudyTopic(topicId);
+        startStudyTopic(topicId, "all");
+      } else if (action === "summary") {
+        startStudyTopic(topicId, "summary");
       } else if (action === "quiz") {
         startQuiz("topic", topicId);
       } else if (action === "reset") {
         const topic = topicById.get(topicId);
         if (!topic) return;
-        const topicIds = new Set(topic.cards.map((c) => c.id));
+        const topicIds = new Set(
+          topic.cards.concat(topic.summaryCards || []).map((c) => c.id)
+        );
         state.known = state.known.filter((id) => !topicIds.has(id));
         state.review = state.review.filter((id) => !topicIds.has(id));
         saveState();
@@ -979,6 +1052,13 @@
 
     $("filter-all").addEventListener("click", () => {
       studySession.filter = "all";
+      studySession.flipped = false;
+      buildStudyDeck();
+      renderStudy();
+    });
+
+    $("filter-summary").addEventListener("click", () => {
+      studySession.filter = "summary";
       studySession.flipped = false;
       buildStudyDeck();
       renderStudy();
@@ -1083,7 +1163,7 @@
       });
 
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {
           // Non-fatal if opened directly via file://
         });
       });
