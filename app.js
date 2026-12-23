@@ -12,34 +12,39 @@
 
   DATA.topics.forEach((topic) => {
     topicById.set(topic.id, topic);
+    const exclude = !!topic.excludeFromOverall;
     topic.cards.forEach((card) => {
       const enriched = Object.assign({}, card, {
         topicId: topic.id,
         topicTitle: topic.title,
+        excludeFromOverall: exclude,
         isSummary: false
       });
       allCards.push(enriched);
-      allSyncCards.push(enriched);
       cardById.set(card.id, enriched);
     });
   });
 
   DATA.topics.forEach((topic) => {
+    const exclude = !!topic.excludeFromOverall;
     (topic.summaryCards || []).forEach((card) => {
       const enriched = Object.assign({}, card, {
         topicId: topic.id,
         topicTitle: topic.title,
+        excludeFromOverall: exclude,
         isSummary: true
       });
       summaryCards.push(enriched);
-      allSyncCards.push(enriched);
       cardById.set(card.id, enriched);
     });
   });
 
-  const coreCards = allCards.filter((c) => c.topicId <= 10);
-  const coreSummaryCards = summaryCards.filter((c) => c.topicId <= 10);
+  const coreCards = allCards.filter((c) => !c.excludeFromOverall);
+  const extraCards = allCards.filter((c) => c.excludeFromOverall);
+  const coreSummaryCards = summaryCards.filter((c) => !c.excludeFromOverall);
+  const extraSummaryCards = summaryCards.filter((c) => c.excludeFromOverall);
   const coreIdSet = new Set(coreCards.concat(coreSummaryCards).map((c) => c.id));
+  coreCards.concat(coreSummaryCards, extraCards, extraSummaryCards).forEach((c) => allSyncCards.push(c));
 
   const defaultState = () => ({
     known: [],
@@ -47,14 +52,28 @@
     theme: "dark"
   });
 
+  function normalizeCardIds(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    list.forEach((rawId) => {
+      const migrated = typeof rawId === "string" ? rawId.replace(/^([ts])11-/, "$10-") : rawId;
+      if (cardById.has(migrated) && !seen.has(migrated)) {
+        seen.add(migrated);
+        out.push(migrated);
+      }
+    });
+    return out;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       return {
-        known: Array.isArray(parsed.known) ? parsed.known.filter((id) => cardById.has(id)) : [],
-        review: Array.isArray(parsed.review) ? parsed.review.filter((id) => cardById.has(id)) : [],
+        known: normalizeCardIds(parsed.known),
+        review: normalizeCardIds(parsed.review),
         theme: parsed.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
@@ -83,7 +102,9 @@
 
   function showView(name) {
     Object.keys(views).forEach((k) => {
-      views[k].classList.toggle("view-active", k === name);
+      const active = k === name;
+      views[k].classList.toggle("view-active", active);
+      views[k].hidden = !active;
     });
     window.scrollTo(0, 0);
   }
@@ -641,7 +662,7 @@
       if (!topic) return;
       sourceCards = topic.cards.map((c) => cardById.get(c.id));
       title = `Мини-тест · Топик ${topic.id}`;
-      limit = Math.min(topicId === 11 ? 15 : 10, sourceCards.length);
+      limit = Math.min(topicId === 0 ? 15 : 10, sourceCards.length);
     } else {
       sourceCards = allCards;
       limit = Math.min(15, sourceCards.length);
@@ -778,11 +799,11 @@
     $("btn-quiz-review-mistakes").classList.toggle("hidden", quizSession.mistakes.length === 0);
   }
 
-  // Cross-device progress transfer (compact VIAD4-... bitmask code, compatible with VIAD2/VIAD1)
+  // Cross-device progress transfer (compact VIAD5-... bitmask code, compatible with VIAD4/VIAD2/VIAD1)
   function encodeSyncCode() {
     const byteLen = Math.ceil(allSyncCards.length / 8);
     const buf = new Uint8Array(1 + byteLen * 2 + 1);
-    buf[0] = (4 << 4) | (state.theme === "light" ? 1 : 0);
+    buf[0] = (5 << 4) | (state.theme === "light" ? 1 : 0);
 
     const knownSet = new Set(state.known);
     const reviewSet = new Set(state.review);
@@ -809,7 +830,7 @@
       bin += String.fromCharCode(buf[k]);
     }
     const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return "VIAD4-" + b64;
+    return "VIAD5-" + b64;
   }
 
   function decodeSyncCode(raw) {
@@ -819,14 +840,16 @@
     }
     const upper = cleaned.toUpperCase();
     let version = 0;
-    if (upper.startsWith("VIAD4-")) {
+    if (upper.startsWith("VIAD5-")) {
+      version = 5;
+    } else if (upper.startsWith("VIAD4-")) {
       version = 4;
     } else if (upper.startsWith("VIAD2-")) {
       version = 2;
     } else if (upper.startsWith("VIAD1-")) {
       version = 1;
     } else {
-      throw new Error("Код должен начинаться с VIAD4-, VIAD2- или VIAD1-");
+      throw new Error("Код должен начинаться с VIAD5-, VIAD4-, VIAD2- или VIAD1-");
     }
 
     let b64 = cleaned.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -840,8 +863,10 @@
     }
 
     let pool;
-    if (version === 4) {
+    if (version === 5) {
       pool = allSyncCards;
+    } else if (version === 4) {
+      pool = coreCards.concat(extraCards, coreSummaryCards, extraSummaryCards);
     } else if (version === 2) {
       pool = coreCards.concat(coreSummaryCards);
     } else {
@@ -906,10 +931,12 @@
     $("sync-import-input").value = "";
     $("sync-feedback").className = "sync-feedback hidden";
     $("sync-feedback").textContent = "";
+    $("sync-modal").hidden = false;
     $("sync-modal").classList.remove("hidden");
   }
 
   function closeSyncModal() {
+    $("sync-modal").hidden = true;
     $("sync-modal").classList.add("hidden");
   }
 
@@ -1008,12 +1035,15 @@
     $("btn-sync-replace").addEventListener("click", () => handleSyncImport("replace"));
 
     $("btn-install-help").addEventListener("click", () => {
+      $("install-modal").hidden = false;
       $("install-modal").classList.remove("hidden");
     });
     $("btn-close-modal").addEventListener("click", () => {
+      $("install-modal").hidden = true;
       $("install-modal").classList.add("hidden");
     });
     $("install-modal-backdrop").addEventListener("click", () => {
+      $("install-modal").hidden = true;
       $("install-modal").classList.add("hidden");
     });
 
@@ -1188,9 +1218,16 @@
   }
 
   // Init
+  if (window.history && "scrollRestoration" in window.history) {
+    window.history.scrollRestoration = "manual";
+  }
   applyTheme(state.theme);
   updateCountdown();
   renderHome();
+  closeSyncModal();
+  $("install-modal").hidden = true;
+  $("install-modal").classList.add("hidden");
+  showView("home");
   bindEvents();
   setupSwipe();
   registerServiceWorker();

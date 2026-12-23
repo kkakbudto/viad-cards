@@ -1,4 +1,4 @@
-const CACHE_NAME = "viad-pwa-v5";
+const CACHE_NAME = "viad-pwa-v6";
 
 const ASSETS = [
   "./",

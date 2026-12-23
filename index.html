@@ -15,6 +15,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 
+  <style>
+    [hidden], .hidden { display: none !important; }
+    .view:not(.view-active) { display: none; }
+  </style>
   <link rel="stylesheet" href="./vendor/katex/katex.min.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -126,7 +130,7 @@
     </section>
 
     <!-- STUDY VIEW (FLASHCARDS) -->
-    <section id="view-study" class="view" aria-label="Режим карточек">
+    <section id="view-study" class="view" aria-label="Режим карточек" hidden>
       <header class="study-header">
         <button id="btn-study-back" class="icon-btn" type="button" aria-label="Назад к топикам">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -233,7 +237,7 @@
     </section>
 
     <!-- QUIZ VIEW (MINI-TEST) -->
-    <section id="view-quiz" class="view" aria-label="Мини-тест">
+    <section id="view-quiz" class="view" aria-label="Мини-тест" hidden>
       <header class="study-header">
         <button id="btn-quiz-back" class="icon-btn" type="button" aria-label="Выйти из теста">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -286,7 +290,7 @@
   </div>
 
   <!-- SYNC / TRANSFER MODAL -->
-  <div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+  <div id="sync-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title" hidden>
     <div class="modal-backdrop" id="sync-modal-backdrop"></div>
     <div class="modal-sheet">
       <div class="modal-head">
@@ -310,8 +314,8 @@
 
         <div class="sync-section">
           <strong>2. Загрузка на другое устройство</strong>
-          <p class="sync-hint">Вставь полученный код <code>VIAD4-...</code> (или <code>VIAD2-</code>/<code>VIAD1-</code>) сюда:</p>
-          <textarea id="sync-import-input" class="sync-textarea mono" rows="2" placeholder="VIAD4-..."></textarea>
+          <p class="sync-hint">Вставь полученный код <code>VIAD5-...</code> (или <code>VIAD4</code>/<code>VIAD2</code>/<code>VIAD1</code>) сюда:</p>
+          <textarea id="sync-import-input" class="sync-textarea mono" rows="2" placeholder="VIAD5-..."></textarea>
           <div id="sync-feedback" class="sync-feedback hidden"></div>
           <div class="sync-actions">
             <button id="btn-sync-merge" class="primary-btn full-width" type="button">Объединить с текущим</button>
@@ -323,7 +327,7 @@
   </div>
 
   <!-- INSTALL ON IPHONE MODAL -->
-  <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+  <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" hidden>
     <div class="modal-backdrop" id="install-modal-backdrop"></div>
     <div class="modal-sheet">
       <div class="modal-head">
