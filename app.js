@@ -171,12 +171,15 @@
       const sKnown = sumList.filter((c) => knownSet.has(c.id)).length;
 
       const cardEl = document.createElement("article");
-      cardEl.className = "topic-card";
+      cardEl.className = topic.highlight ? "topic-card highlight" : "topic-card";
+      const hotBadge = topic.highlight
+        ? '<span class="topic-hot-badge">Гл. 4–11 пособия</span>'
+        : "";
       cardEl.innerHTML = `
         <div class="topic-main">
           <div class="topic-num" style="background: ${topic.color}">${topic.id}</div>
           <div class="topic-info">
-            <h3 class="topic-title">${topic.title}</h3>
+            <h3 class="topic-title">${topic.title}${hotBadge}</h3>
             <p class="topic-sub">${topic.subtitle}</p>
           </div>
         </div>
@@ -268,7 +271,7 @@
     studySession = {
       mode: "summary_all",
       topicId: null,
-      title: "Итог перед экзаменом (40)",
+      title: `Итог перед экзаменом (${summaryCards.length})`,
       filter: "all",
       reverse: false,
       shuffled: false,
@@ -633,7 +636,7 @@
       if (!topic) return;
       sourceCards = topic.cards.map((c) => cardById.get(c.id));
       title = `Мини-тест · Топик ${topic.id}`;
-      limit = Math.min(10, sourceCards.length);
+      limit = Math.min(topicId === 11 ? 15 : 10, sourceCards.length);
     } else {
       sourceCards = allCards;
       limit = Math.min(15, sourceCards.length);
@@ -770,11 +773,11 @@
     $("btn-quiz-review-mistakes").classList.toggle("hidden", quizSession.mistakes.length === 0);
   }
 
-  // Cross-device progress transfer (compact VIAD2-... / VIAD1-... bitmask code)
+  // Cross-device progress transfer (compact VIAD3-... bitmask code, compatible with VIAD2/VIAD1)
   function encodeSyncCode() {
     const byteLen = Math.ceil(allSyncCards.length / 8);
     const buf = new Uint8Array(1 + byteLen * 2 + 1);
-    buf[0] = (2 << 4) | (state.theme === "light" ? 1 : 0);
+    buf[0] = (3 << 4) | (state.theme === "light" ? 1 : 0);
 
     const knownSet = new Set(state.known);
     const reviewSet = new Set(state.review);
@@ -801,7 +804,7 @@
       bin += String.fromCharCode(buf[k]);
     }
     const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return "VIAD2-" + b64;
+    return "VIAD3-" + b64;
   }
 
   function decodeSyncCode(raw) {
@@ -811,12 +814,14 @@
     }
     const upper = cleaned.toUpperCase();
     let version = 0;
-    if (upper.startsWith("VIAD2-")) {
+    if (upper.startsWith("VIAD3-")) {
+      version = 3;
+    } else if (upper.startsWith("VIAD2-")) {
       version = 2;
     } else if (upper.startsWith("VIAD1-")) {
       version = 1;
     } else {
-      throw new Error("Код должен начинаться с VIAD2- или VIAD1-");
+      throw new Error("Код должен начинаться с VIAD3-, VIAD2- или VIAD1-");
     }
 
     let b64 = cleaned.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -829,7 +834,16 @@
       throw new Error("Код повреждён или скопирован не полностью.");
     }
 
-    const pool = version === 2 ? allSyncCards : allCards;
+    let pool;
+    if (version === 3) {
+      pool = allSyncCards;
+    } else if (version === 2) {
+      pool = allCards
+        .filter((c) => c.topicId <= 10)
+        .concat(summaryCards.filter((c) => c.topicId <= 10));
+    } else {
+      pool = allCards.filter((c) => c.topicId <= 10);
+    }
     const byteLen = Math.ceil(pool.length / 8);
     const expectedLen = 1 + byteLen * 2 + 1;
     if (bin.length !== expectedLen) {
