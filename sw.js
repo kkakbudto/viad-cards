@@ -1,4 +1,4 @@
-const CACHE_NAME = "viad-pwa-v6";
+const CACHE_NAME = "viad-pwa-v7";
 
 const ASSETS = [
   "./",
@@ -39,7 +39,16 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
+      .then((cache) =>
+        Promise.all(
+          ASSETS.map((url) =>
+            fetch(new Request(url, { cache: "reload" })).then((res) => {
+              if (!res || !res.ok) throw new Error("Failed to fetch " + url);
+              return cache.put(url, res);
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
