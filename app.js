@@ -37,6 +37,10 @@
     });
   });
 
+  const coreCards = allCards.filter((c) => c.topicId <= 10);
+  const coreSummaryCards = summaryCards.filter((c) => c.topicId <= 10);
+  const coreIdSet = new Set(coreCards.concat(coreSummaryCards).map((c) => c.id));
+
   const defaultState = () => ({
     known: [],
     review: [],
@@ -142,18 +146,19 @@
     const knownSet = new Set(state.known);
     const reviewSet = new Set(state.review);
 
-    const total = allCards.length;
-    const knownCount = allCards.filter((c) => knownSet.has(c.id)).length;
+    const total = coreCards.length;
+    const knownCount = coreCards.filter((c) => knownSet.has(c.id)).length;
     const pct = total ? Math.round((knownCount / total) * 100) : 0;
 
-    const sumTotal = summaryCards.length;
-    const sumKnown = summaryCards.filter((c) => knownSet.has(c.id)).length;
+    const sumTotal = coreSummaryCards.length;
+    const sumKnown = coreSummaryCards.filter((c) => knownSet.has(c.id)).length;
+    const coreReviewCount = state.review.filter((id) => coreIdSet.has(id)).length;
 
     $("overall-known").textContent = String(knownCount);
     $("overall-total").textContent = String(total);
     $("overall-percent").textContent = `${pct}%`;
     $("overall-progress-bar").style.width = `${pct}%`;
-    $("overall-review-count").textContent = `На повтор: ${reviewSet.size}`;
+    $("overall-review-count").textContent = `На повтор: ${coreReviewCount}`;
     $("overall-summary-count").textContent = `Итог: ${sumKnown} / ${sumTotal}`;
     $("quick-summary-sub").textContent = `${sumTotal} базовых · выучено ${sumKnown}`;
     $("quick-review-sub").textContent =
@@ -173,7 +178,7 @@
       const cardEl = document.createElement("article");
       cardEl.className = topic.highlight ? "topic-card highlight" : "topic-card";
       const hotBadge = topic.highlight
-        ? '<span class="topic-hot-badge">Гл. 4–11 пособия</span>'
+        ? '<span class="topic-hot-badge">Гл. 4–11 · вне общего счёта</span>'
         : "";
       cardEl.innerHTML = `
         <div class="topic-main">
@@ -271,11 +276,11 @@
     studySession = {
       mode: "summary_all",
       topicId: null,
-      title: `Итог перед экзаменом (${summaryCards.length})`,
+      title: `Итог перед экзаменом (${coreSummaryCards.length})`,
       filter: "all",
       reverse: false,
       shuffled: false,
-      baseIds: summaryCards.map((c) => c.id),
+      baseIds: coreSummaryCards.map((c) => c.id),
       summaryIds: [],
       deckIds: [],
       index: 0,
@@ -773,11 +778,11 @@
     $("btn-quiz-review-mistakes").classList.toggle("hidden", quizSession.mistakes.length === 0);
   }
 
-  // Cross-device progress transfer (compact VIAD3-... bitmask code, compatible with VIAD2/VIAD1)
+  // Cross-device progress transfer (compact VIAD4-... bitmask code, compatible with VIAD2/VIAD1)
   function encodeSyncCode() {
     const byteLen = Math.ceil(allSyncCards.length / 8);
     const buf = new Uint8Array(1 + byteLen * 2 + 1);
-    buf[0] = (3 << 4) | (state.theme === "light" ? 1 : 0);
+    buf[0] = (4 << 4) | (state.theme === "light" ? 1 : 0);
 
     const knownSet = new Set(state.known);
     const reviewSet = new Set(state.review);
@@ -804,7 +809,7 @@
       bin += String.fromCharCode(buf[k]);
     }
     const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return "VIAD3-" + b64;
+    return "VIAD4-" + b64;
   }
 
   function decodeSyncCode(raw) {
@@ -814,14 +819,14 @@
     }
     const upper = cleaned.toUpperCase();
     let version = 0;
-    if (upper.startsWith("VIAD3-")) {
-      version = 3;
+    if (upper.startsWith("VIAD4-")) {
+      version = 4;
     } else if (upper.startsWith("VIAD2-")) {
       version = 2;
     } else if (upper.startsWith("VIAD1-")) {
       version = 1;
     } else {
-      throw new Error("Код должен начинаться с VIAD3-, VIAD2- или VIAD1-");
+      throw new Error("Код должен начинаться с VIAD4-, VIAD2- или VIAD1-");
     }
 
     let b64 = cleaned.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -835,14 +840,12 @@
     }
 
     let pool;
-    if (version === 3) {
+    if (version === 4) {
       pool = allSyncCards;
     } else if (version === 2) {
-      pool = allCards
-        .filter((c) => c.topicId <= 10)
-        .concat(summaryCards.filter((c) => c.topicId <= 10));
+      pool = coreCards.concat(coreSummaryCards);
     } else {
-      pool = allCards.filter((c) => c.topicId <= 10);
+      pool = coreCards;
     }
     const byteLen = Math.ceil(pool.length / 8);
     const expectedLen = 1 + byteLen * 2 + 1;
